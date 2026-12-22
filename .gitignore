@@ -1,0 +1,39 @@
+
+# Dependencies
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Corpus artifacts
+data/
+
+# Model artifacts
+model/*.pt
+model/*.ttm
+
+# Experiment outputs
+experiments/results/
+experiments/*.db
+experiments/*.sqlite
+experiments/*.sqlite3
+
+# Build output
+build/
+
+# Test output
+test_*.log
+
+# Environment variables
+.env
+.env.local
+
+# Logs & caches
+*.log
+.cache/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
