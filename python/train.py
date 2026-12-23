@@ -1,15 +1,15 @@
-# Trains a word level transformer language model.
+
+# Trains a BPE Transformer language model.
 # Uses fresh model weights and a fresh AdamW optimizer.
-# Training configuration and corpus are defined below.
+# Training and validation corpora are separate.
 # Saves the resulting checkpoint to a distinct experiment path.
 
 import torch
 import torch.nn.functional as F
-import random
-import numpy as np
 from pathlib import Path
 
 from model import TinyTransformer
+from tokenizer import BPETokenizer
 
 SEED = 42
 torch.manual_seed(SEED)
@@ -18,24 +18,32 @@ torch.use_deterministic_algorithms(True)
 # Training configuration.
 BATCH_SIZE = 32
 BLOCK_SIZE = 256
-MAX_STEPS = 3500
+MAX_STEPS = 10000
 EVAL_INTERVAL = 200
 LEARNING_RATE = 0.001
 
 device = "cpu"
 
-# Load the byte-level corpus and make a chronological 90/10 split.
-corpus_path = Path("model/data/dolly15k.txt")
-data = corpus_path.read_bytes()
+# Load and encode the separate corpus partitions.
+tokenizer = BPETokenizer()
 
-split = int(len(data) * 0.90)
+train_text = Path("model/data/dolly13.5k.txt").read_text(
+    encoding="utf-8"
+)
 
-train_data = torch.tensor(list(data[:split]), dtype=torch.long)
-val_data = torch.tensor(list(data[split:]), dtype=torch.long)
+val_text = Path("model/data/dolly1.5k.txt").read_text(
+    encoding="utf-8"
+)
 
-print(f"Corpus bytes: {len(data):,}")
-print(f"Training bytes: {len(train_data):,}")
-print(f"Validation bytes: {len(val_data):,}")
+train_ids = tokenizer.encode(train_text)
+val_ids = tokenizer.encode(val_text)
+
+train_data = torch.tensor(train_ids, dtype=torch.long)
+val_data = torch.tensor(val_ids, dtype=torch.long)
+
+print(f"Vocabulary size: {tokenizer.vocab_size()}")
+print(f"Training tokens: {len(train_data):,}")
+print(f"Validation tokens: {len(val_data):,}")
 
 def get_batch(source):
     ix = torch.randint(
@@ -53,7 +61,11 @@ def get_batch(source):
 
     return x.to(device), y.to(device)
 
-model = TinyTransformer().to(device)
+
+model = TinyTransformer(
+    vocab_size=tokenizer.vocab_size(),
+    max_seq_len=BLOCK_SIZE
+).to(device)
 
 print("Initialized new model with fresh weights")
 
@@ -61,6 +73,8 @@ optimizer = torch.optim.AdamW(
     model.parameters(),
     lr=LEARNING_RATE
 )
+
+
 @torch.no_grad()
 def estimate_loss():
     model.eval()
@@ -77,7 +91,7 @@ def estimate_loss():
             logits = model(x)
 
             loss = F.cross_entropy(
-                logits.reshape(-1, 256),
+                logits.reshape(-1, model.vocab_size),
                 y.reshape(-1)
             )
 
@@ -94,6 +108,7 @@ model.train()
 for step in range(MAX_STEPS):
     if step % EVAL_INTERVAL == 0:
         losses = estimate_loss()
+
         print(
             f"step {step:4d}: "
             f"train loss {losses['train']:.4f}, "
@@ -104,7 +119,7 @@ for step in range(MAX_STEPS):
     logits = model(x)
 
     loss = F.cross_entropy(
-        logits.reshape(-1, 256),
+        logits.reshape(-1, model.vocab_size),
         y.reshape(-1)
     )
 
@@ -120,10 +135,7 @@ print(
     f"val loss {losses['val']:.4f}"
 )
 
-Path("model").mkdir(exist_ok=True)
-
-checkpoint_path = Path("model/dolly-256.pt")
+checkpoint_path = Path("model/dolly-bpe-256.pt")
 torch.save(model.state_dict(), checkpoint_path)
 
 print(f"Saved: {checkpoint_path}")
-
