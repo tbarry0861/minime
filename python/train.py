@@ -17,7 +17,7 @@ torch.use_deterministic_algorithms(True)
 
 # Training configuration.
 BATCH_SIZE = 32
-BLOCK_SIZE = 256
+BLOCK_SIZE = 512
 MAX_STEPS = 10000
 EVAL_INTERVAL = 200
 LEARNING_RATE = 0.001
