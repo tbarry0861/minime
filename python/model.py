@@ -129,7 +129,7 @@ class TinyTransformer(nn.Module):
     def __init__(
         self,
         vocab_size=256,
-        max_seq_len=512,
+        max_seq_len=256,
         embed_dim=256,
         num_heads=4,
         hidden_dim=256,

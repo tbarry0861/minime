@@ -1,6 +1,6 @@
 # tiny-llm
 
-A small, byte-level Transformer language model with a PyTorch training pipeline and a native C inference engine.
+A small, BPE level Transformer language model with a PyTorch training pipeline and a native C inference engine.
 
 The project explores the complete path from training a language model to exporting its parameters, loading them in C, and generating text. It is intended to be a practical, inspectable implementation of that workflow—not a production-scale language model.
 

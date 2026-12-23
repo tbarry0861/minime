@@ -1,4 +1,4 @@
-# Trains a byte-level transformer language model.
+# Trains a word level transformer language model.
 # Uses fresh model weights and a fresh AdamW optimizer.
 # Training configuration and corpus are defined below.
 # Saves the resulting checkpoint to a distinct experiment path.
