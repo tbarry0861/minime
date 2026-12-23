@@ -1,4 +1,4 @@
-# tiny-llm
+# minime
 
 A small, BPE level Transformer language model with a PyTorch training pipeline and a native C inference engine.
 
