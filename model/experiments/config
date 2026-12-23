@@ -1,0 +1,7 @@
+experiment configuration:
+- Corpus: Dolly 15k
+- Embedding: 64
+- Heads: 4
+- Hidden: 128
+- Layers: 2
+- Context: 256
