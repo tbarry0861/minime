@@ -1,4 +1,3 @@
-
 # python/generate.py
 #
 # Generate text from a trained BPE Transformer.
@@ -12,6 +11,7 @@ from tokenizer import BPETokenizer
 
 CHECKPOINT = "model/dolly-bpe-256.pt"
 MAX_NEW_TOKENS = 80
+TEMPERATURE = 0.7
 
 device = "cpu"
 
@@ -35,12 +35,12 @@ model.load_state_dict(
 model.eval()
 
 PROMPTS = [
-    "who",
-    "what",
-    "when",
-    "where",
-    "how",
-    "why",
+    "who are you?",
+    "what is your name?",
+    "when were you born?",
+    "where do you live?",
+    "how are you?",
+    "why are you so busy?",
 ]
 
 
@@ -54,11 +54,10 @@ def generate(prompt):
         device=device
     )
 
-    for _ in range(MAX_NEW_TOKENS):
+    for step in range(MAX_NEW_TOKENS):
         context_window = context[:, -model.max_seq_len:]
 
         logits = model(context_window)
-
         next_token_logits = logits[:, -1, :]
 
         next_token = torch.argmax(
@@ -66,6 +65,13 @@ def generate(prompt):
             dim=-1,
             keepdim=True
         )
+
+        if step < 5:
+            token_id = next_token.item()
+            print(
+                f"Step {step}: token={token_id}, "
+                f"text={tokenizer.decode([token_id])!r}"
+            )
 
         context = torch.cat(
             (context, next_token),
@@ -75,8 +81,8 @@ def generate(prompt):
     return tokenizer.decode(context[0].tolist())
 
 
+# Generate output for each prompt.
 for prompt in PROMPTS:
     print()
     print(f"Prompt: {prompt}")
     print(f"Output: {generate(prompt)}")
-
