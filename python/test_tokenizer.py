@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 from tokenizers import ByteLevelBPETokenizer
 
-CORPUS = Path("model/data/dolly15k.txt")
+CORPUS = Path("model/data/dolly13.5k.txt")
 
 VOCAB_SIZE = 4096
 SPECIAL_TOKENS = [

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from tokenizers import ByteLevelBPETokenizer
 
-CORPUS = Path("model/data/dolly15k.txt")
+CORPUS = Path("model/data/dolly13.5k.txt")
 OUTPUT_DIR = Path("model/tokenizer")
 
 VOCAB_SIZE = 4096
