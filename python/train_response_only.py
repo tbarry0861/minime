@@ -10,6 +10,7 @@
 import re
 import torch
 import torch.nn.functional as F
+from prompt import encode_prompt
 
 from pathlib import Path
 
@@ -37,16 +38,19 @@ CHECKPOINT_PATH = Path(
     "model/dolly-bpe-512-response-only.pt"
 )
 
+if CHECKPOINT_PATH.exists():
+    raise FileExistsError(
+        f"Checkpoint already exists: {CHECKPOINT_PATH}"
+    )
+
 FIELD_PATTERN = re.compile(
     r"(?m)^(Instruction|Context|Response):[ \t]*$"
 )
 
 IGNORE_INDEX = -100
 
-
 def parse_record(record):
     matches = list(FIELD_PATTERN.finditer(record))
-
     names = [match.group(1) for match in matches]
 
     if names not in (
@@ -66,9 +70,9 @@ def parse_record(record):
             else len(record)
         )
 
-        fields[match.group(1)] = record[
-            match.end():end
-        ].strip()
+        fields[match.group(1)] = (
+            record[match.end():end].strip()
+        )
 
     return fields
 
@@ -78,92 +82,81 @@ def prepare_record(fields, tokenizer):
     context = fields.get("Context", "")
     response = fields["Response"]
 
-    instruction_ids = tokenizer.encode(
-        f"Instruction:\n{instruction}\n\n"
-    )
-
-    response_header_ids = tokenizer.encode(
-        "Response:\n"
-    )
-
     response_ids = tokenizer.encode(response)
 
     if not response_ids:
         return None, False
 
-    # Instruction, response header, and response must fit.
-    mandatory_length = (
-        len(instruction_ids)
-        + len(response_header_ids)
-        + len(response_ids)
+    # The instruction and response must fit even without context.
+    prefix_ids = encode_prompt(
+        tokenizer,
+        instruction
     )
+
+    mandatory_length = len(prefix_ids) + len(response_ids)
 
     if mandatory_length > BLOCK_SIZE:
         return None, False
 
-    context_header_ids = []
-    context_ids = []
     context_truncated = False
 
     if context:
-        context_header_ids = tokenizer.encode(
-            "Context:\n"
-        )
+        # Get token boundaries in the original context text.
+        context_encoding = tokenizer.tokenizer.encode(context)
+        offsets = context_encoding.offsets
 
-        context_body_ids = tokenizer.encode(
-            context + "\n\n"
-        )
+        # Estimate the available context-token budget.
+        context_header_length = len(tokenizer.encode("Context:\n"))
 
         available_context = (
             BLOCK_SIZE
             - mandatory_length
-            - len(context_header_ids)
+            - context_header_length
         )
 
-        if available_context < 0:
-            # Preserve the complete instruction and response.
-            context_header_ids = []
-            context_truncated = True
-        else:
-            context_ids = context_body_ids[
-                :available_context
-            ]
+        keep = min(len(offsets), max(0, available_context))
 
-            context_truncated = (
-                len(context_ids) < len(context_body_ids)
+        # Retain a prefix of the original context at token boundaries.
+        # Re-encode the complete prompt each time, so BPE boundaries
+        # are handled consistently with generation.
+        while keep > 0:
+            context_end = offsets[keep - 1][1]
+            truncated_context = context[:context_end]
+
+            prefix_ids = encode_prompt(
+                tokenizer,
+                instruction,
+                truncated_context
             )
 
-    prefix_ids = (
-        instruction_ids
-        + context_header_ids
-        + context_ids
-        + response_header_ids
-    )
+            if len(prefix_ids) + len(response_ids) <= BLOCK_SIZE:
+                break
+
+            keep -= 1
+
+        if keep == 0:
+            prefix_ids = encode_prompt(
+                tokenizer,
+                instruction
+            )
+
+        context_truncated = keep < len(offsets)
 
     input_ids = prefix_ids + response_ids
 
     if len(input_ids) > BLOCK_SIZE:
         raise AssertionError("Sequence exceeds BLOCK_SIZE")
 
-    # Predict the next token at every position.
     targets = input_ids[1:].copy()
 
-    # Ignore all targets preceding the response.
+    # Only response tokens contribute to the training loss.
     response_target_start = len(prefix_ids) - 1
-
-    targets[:response_target_start] = [
-        IGNORE_INDEX
-    ] * response_target_start
-
-    x = torch.tensor(
-        input_ids[:-1],
-        dtype=torch.long
+    targets[:response_target_start] = (
+        [IGNORE_INDEX] * response_target_start
     )
 
-    y = torch.tensor(
-        targets,
-        dtype=torch.long
-    )
+    x = torch.tensor(input_ids[:-1], dtype=torch.long)
+    y = torch.tensor(targets, dtype=torch.long)
 
     return (x, y), context_truncated
 
@@ -181,7 +174,7 @@ def load_dataset(path, tokenizer):
     truncated_count = 0
     excluded_count = 0
 
-    for index, record in enumerate(records, 1):
+    for record in records:
         fields = parse_record(record)
 
         example, truncated = prepare_record(
@@ -297,18 +290,16 @@ val_data = load_dataset(
     tokenizer
 )
 
-# Temporary data-pipeline validation; does not train.
+# Temporary data-pipeline validation; does not train.  VVV
 #x, y = get_batch(train_data)
-
 #print(f"Batch input shape: {tuple(x.shape)}")
 #print(f"Batch target shape: {tuple(y.shape)}")
 #print(f"Supervised targets in batch: {(y != IGNORE_INDEX).sum().item():,}")
-
 #if not (y != IGNORE_INDEX).any():
- #   raise RuntimeError("Batch contains no supervised response targets")
-
+#    raise RuntimeError("Batch contains no supervised response targets")
 #print("Data pipeline validation: PASS")
 #raise SystemExit(0)
+# Temporary data-pipeline validation; does not train.  ^^^
 
 # Initialize a fresh model.
 model = TinyTransformer(
@@ -354,12 +345,6 @@ print(
     f"train loss {losses['train']:.4f}, "
     f"val loss {losses['val']:.4f}"
 )
-
-# Never overwrite an existing experiment checkpoint.
-if CHECKPOINT_PATH.exists():
-    raise FileExistsError(
-        f"Checkpoint already exists: {CHECKPOINT_PATH}"
-    )
 
 torch.save(
     model.state_dict(),
