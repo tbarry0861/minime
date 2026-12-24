@@ -9,7 +9,7 @@ import torch
 from model import TinyTransformer
 from tokenizer import BPETokenizer
 
-CHECKPOINT = "model/dolly-bpe-256.pt"
+CHECKPOINT = "model/dolly-bpe-512-response-only.pt"
 MAX_NEW_TOKENS = 80
 TEMPERATURE = 0.7
 
@@ -21,7 +21,7 @@ tokenizer = BPETokenizer()
 
 model = TinyTransformer(
     vocab_size=tokenizer.vocab_size(),
-    max_seq_len=256
+    max_seq_len=512
 ).to(device)
 
 model.load_state_dict(
@@ -35,18 +35,21 @@ model.load_state_dict(
 model.eval()
 
 PROMPTS = [
-    "who are you?",
-    "what is your name?",
-    "when were you born?",
-    "where do you live?",
-    "how are you?",
-    "why are you so busy?",
+    "who",
+    "what",
+    "when",
+    "where",
+    "how",
+    "why",
 ]
 
 
 @torch.no_grad()
 def generate(prompt):
-    token_ids = tokenizer.encode(prompt)
+    token_ids = (
+        tokenizer.encode(f"Instruction:\n{prompt}\n\n")
+        + tokenizer.encode("Response:\n")
+    )
 
     context = torch.tensor(
         [token_ids],
@@ -66,7 +69,7 @@ def generate(prompt):
             keepdim=True
         )
 
-        if step < 5:
+        if step < 3:
             token_id = next_token.item()
             print(
                 f"Step {step}: token={token_id}, "
@@ -78,8 +81,7 @@ def generate(prompt):
             dim=1
         )
 
-    return tokenizer.decode(context[0].tolist())
-
+    return tokenizer.decode(context[0, len(token_ids):].tolist())
 
 # Generate output for each prompt.
 for prompt in PROMPTS:
