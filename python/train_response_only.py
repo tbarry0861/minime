@@ -291,14 +291,15 @@ val_data = load_dataset(
 )
 
 # Temporary data-pipeline validation; does not train.  VVV
-#x, y = get_batch(train_data)
-#print(f"Batch input shape: {tuple(x.shape)}")
-#print(f"Batch target shape: {tuple(y.shape)}")
-#print(f"Supervised targets in batch: {(y != IGNORE_INDEX).sum().item():,}")
-#if not (y != IGNORE_INDEX).any():
-#    raise RuntimeError("Batch contains no supervised response targets")
-#print("Data pipeline validation: PASS")
-#raise SystemExit(0)
+if 0:
+    x, y = get_batch(train_data)
+    print(f"Batch input shape: {tuple(x.shape)}")
+    print(f"Batch target shape: {tuple(y.shape)}")
+    print(f"Supervised targets in batch: {(y != IGNORE_INDEX).sum().item():,}")
+    if not (y != IGNORE_INDEX).any():
+        raise RuntimeError("Batch contains no supervised response targets")
+    print("Data pipeline validation: PASS")
+    raise SystemExit(0)
 # Temporary data-pipeline validation; does not train.  ^^^
 
 # Initialize a fresh model.
