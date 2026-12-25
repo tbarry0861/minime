@@ -13,7 +13,7 @@ from tokenizer import BPETokenizer
 from prompt import encode_prompt
 
 CORPUS = "model/data/dolly13.5k.txt"
-CHECKPOINT = "model/dolly-bpe-512-response-only-step0.pt"
+CHECKPOINT = "model/dolly-bpe-512-response-only-step1.pt"
 
 NUM_CASES = 10
 MAX_NEW_TOKENS = 80
